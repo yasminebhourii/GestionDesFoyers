@@ -3,8 +3,10 @@ package tn.esprim.GestionDesFoyer.controller;
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import tn.esprim.GestionDesFoyer.entities.Chambre;
+import tn.esprim.GestionDesFoyer.entities.TypeChambre;
 import tn.esprim.GestionDesFoyer.service.IChambreService;
 
+import java.lang.reflect.Type;
 import java.util.List;
 
 @RestController
@@ -37,5 +39,16 @@ public class ChambreRestController {
     public Chambre modifyChambre(@RequestBody Chambre c) {
         Chambre chambre = chambreService.modifyChambre(c);
         return chambre;
+    }
+    @GetMapping("/getChambresParNomUniversite/{nomUniv}")
+    public List<Chambre> getChambresParNomUniversite(
+            @PathVariable("nomUniv") String nomUniversite){
+        return chambreService.getChambresParNomUniversite(nomUniversite);
+    }
+
+    @GetMapping("/non-reservees")
+    public List<Chambre> getChambresNonReservees(@RequestParam String nomUniversite,
+                                                 @RequestParam TypeChambre type) {
+        return chambreService.getChambresNonReserveParNomUniversiteEtTypeChambre(nomUniversite, type);
     }
 }

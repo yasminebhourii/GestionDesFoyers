@@ -14,10 +14,14 @@ public class Etudiant implements Serializable {
     private Long idEtudiant;
     private String nomEt;
     private String prenomEt;
-    private Long Cin;
     private String ecole;
+    private Long cin;
     @JsonFormat(pattern = "yyyy-MM-dd")
     private Date dateNaissance;
     @ManyToMany
     private List<Reservation> reservations;
+
+
+    public Long getCin() { return cin; }
+    public void setCin(Long cin) { this.cin = cin; }
 }
