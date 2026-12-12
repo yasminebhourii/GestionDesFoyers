@@ -13,16 +13,11 @@ import java.util.List;
 @Repository
 public interface ChambreRepository extends JpaRepository<Chambre, Long> {
 
-    static List<Chambre> findAllByNumeroChambreIn(List<Long> numChambres) {
-        return null;
-    }
+    // plus de "static" : une méthode static n'est jamais implémentée par Spring Data (elle renvoyait null)
+    List<Chambre> findAllByNumeroChambreIn(List<Long> numChambres);
 
-    // Corrigée : espaces, plus de static, plus de return null
     @Query("SELECT c FROM Chambre c WHERE c.bloc.foyer.universite.nomUniversite = :nom")
-    static List<Chambre> trouverChambreParNomUniversite(@Param("nom") String nomUniversite) {
-        return null;
-    }
-
+    List<Chambre> trouverChambreParNomUniversite(@Param("nom") String nomUniversite);
 
     // Nombre d'étudiants ayant une réservation valide dans la chambre (année donnée)
     @Query("""
@@ -34,24 +29,19 @@ public interface ChambreRepository extends JpaRepository<Chambre, Long> {
                         @Param("debut") Date debut,
                         @Param("fin") Date fin);
 
-    // Chambre à laquelle une réservation est affectée
-    @Query("SELECT c FROM Chambre c JOIN c.reservations r WHERE r.idReservation = :idRes")
-    Chambre findByReservationId(@Param("idRes") String idReservation);
-
-    // 4ème service : chambres sans réservation valide durant l'année donnée
+    // 4ème service : chambres d'une université, d'un type donné, sans réservation valide sur l'année
     @Query("""
         SELECT c FROM Chambre c
         WHERE c.bloc.foyer.universite.nomUniversite = :nom
           AND c.typeC = :type
           AND NOT EXISTS (
-              SELECT r FROM c.reservations r
-              WHERE r.estValide = true
+              SELECT r.idReservation FROM Reservation r
+              WHERE r.chambre = c
+                AND r.estValide = true
                 AND r.anneeUniversitaire BETWEEN :debut AND :fin)
         """)
     List<Chambre> findNonReservees(@Param("nom") String nom,
                                    @Param("type") TypeChambre type,
                                    @Param("debut") Date debut,
                                    @Param("fin") Date fin);
-
-
 }

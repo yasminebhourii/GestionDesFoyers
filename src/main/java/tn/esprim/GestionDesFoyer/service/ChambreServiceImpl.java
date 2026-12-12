@@ -6,10 +6,11 @@ import tn.esprim.GestionDesFoyer.entities.Chambre;
 import tn.esprim.GestionDesFoyer.entities.TypeChambre;
 import tn.esprim.GestionDesFoyer.repositories.ChambreRepository;
 
+import java.util.Date;
 import java.util.List;
 
 @Service
-public class ChambreServiceImpl implements IChambreService{
+public class ChambreServiceImpl implements IChambreService {
     @Autowired
     private ChambreRepository chambreRepository;
 
@@ -31,7 +32,6 @@ public class ChambreServiceImpl implements IChambreService{
     @Override
     public void removeChambre(Long chambreId) {
         chambreRepository.deleteById(chambreId);
-
     }
 
     @Override
@@ -40,15 +40,17 @@ public class ChambreServiceImpl implements IChambreService{
     }
 
     @Override
-    public List<Chambre> getChambresParNomUniversite (String nomUniversite) {
-        return ChambreRepository.trouverChambreParNomUniversite(nomUniversite);
+    public List<Chambre> getChambresParNomUniversite(String nomUniversite) {
+        return chambreRepository.trouverChambreParNomUniversite(nomUniversite);
     }
 
+    // ---------- 4ème service ----------
     @Override
     public List<Chambre> getChambresNonReserveParNomUniversiteEtTypeChambre(String nomUniversite, TypeChambre type) {
-        return List.of();
+        Date now = new Date();   // année universitaire actuelle : 01/09 -> 31/08
+        return chambreRepository.findNonReservees(
+                nomUniversite, type,
+                AnneeUniversitaireUtil.debut(now),
+                AnneeUniversitaireUtil.fin(now));
     }
-
-
-
 }

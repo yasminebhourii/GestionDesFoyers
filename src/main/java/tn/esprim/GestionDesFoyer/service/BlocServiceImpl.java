@@ -19,6 +19,8 @@ import java.util.List;
 public class BlocServiceImpl implements IBlocService {
     @Autowired
     private BlocRepository blocRepository;
+    @Autowired
+    private ChambreRepository chambreRepository;
 
     @Override
     public List<Bloc> retrieveAllBlocs() {
@@ -50,17 +52,17 @@ public class BlocServiceImpl implements IBlocService {
     @Transactional
     public Bloc affecterChambresABloc(List<Long> numChambres, Long idBloc){
 
-         Bloc bloc = blocRepository.findById(idBloc).orElseThrow(() -> new EntityNotFoundException("Bloc introuvable :" + idBloc));
-         List<Chambre> chambres = ChambreRepository.findAllByNumeroChambreIn(numChambres);
+        Bloc bloc = blocRepository.findById(idBloc).orElseThrow(() -> new EntityNotFoundException("Bloc introuvable :" + idBloc));
+        List<Chambre> chambres = chambreRepository.findAllByNumeroChambreIn(numChambres);
 
-         if (chambres.size() != new HashSet<>(numChambres).size())
-             throw new IllegalStateException("Une ou plusieurs chambres sont introuvables.");
+        if (chambres.size() != new HashSet<>(numChambres).size())
+            throw new IllegalStateException("Une ou plusieurs chambres sont introuvables.");
 
-         for (Chambre chambre : chambres) {
-             if (chambre.getBloc() !=null && !chambre.getBloc().getIdBloc().equals(idBloc))
-                 throw new IllegalStateException(
-                         "La chambre " + chambre.getNumeroChambre() + "est deja affecté a un autre bloc.");
-         }
+        for (Chambre chambre : chambres) {
+            if (chambre.getBloc() !=null && !chambre.getBloc().getIdBloc().equals(idBloc))
+                throw new IllegalStateException(
+                        "La chambre " + chambre.getNumeroChambre() + "est deja affecté a un autre bloc.");
+        }
         for (Chambre chambre : chambres) {
             chambre.setBloc(bloc);
         }

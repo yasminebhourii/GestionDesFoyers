@@ -6,24 +6,27 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import tn.esprim.GestionDesFoyer.entities.*;
 import tn.esprim.GestionDesFoyer.repositories.*;
-import java.util.*;
 
-
-import static tn.esprim.GestionDesFoyer.entities.TypeChambre.SIMPLE;
+import java.util.Date;
+import java.util.List;
 
 @Service
 public class ReservationServiceImpl implements IReservationService {
     @Autowired
     private ReservationRepository reservationRepository;
     @Autowired
-    private  ChambreRepository chambreRepository;
+    private ChambreRepository chambreRepository;
     @Autowired
-    private  BlocRepository blocRepository;
+    private BlocRepository blocRepository;
     @Autowired
-    private  EtudiantRepository etudiantRepository;
+    private EtudiantRepository etudiantRepository;
 
     private static int capacite(TypeChambre t) {
-        return switch (t) { case SIMPLE -> 1; case DOUBLE -> 2; case TRIPLE -> 3; };
+        return switch (t) {
+            case SIMPLE -> 1;
+            case DOUBLE -> 2;
+            case TRIPLE -> 3;
+        };
     }
 
     @Override
@@ -50,28 +53,28 @@ public class ReservationServiceImpl implements IReservationService {
         return reservationRepository.save(reservation);
     }
 
-
-
+    // ---------- 1er service ----------
     @Override
     @Transactional
     public Reservation ajouterReservation(long idBloc, long cinEtudiant) {
         Bloc bloc = blocRepository.findById(idBloc)
-                .orElseThrow(() -> new IllegalArgumentException("Bloc introuvable : " + idBloc));
+                .orElseThrow(() -> new EntityNotFoundException("Bloc introuvable : " + idBloc));
+
         Etudiant etudiant = etudiantRepository.findByCin(cinEtudiant);
         if (etudiant == null)
-            throw new IllegalArgumentException("Étudiant introuvable : " + cinEtudiant);
+            throw new EntityNotFoundException("Étudiant introuvable : " + cinEtudiant);
+
         if (reservationRepository.findByEtudiantsCinAndEstValideTrue(cinEtudiant) != null)
             throw new IllegalStateException("L'étudiant possède déjà une réservation valide");
-        // final String anneeUniversitaire =
-              // calculerAnneseUniversitaire(LocalDate.now());
-        // List<Chambre> chambresBloc = chambre.Repository.trouverParBloc(idBloc);
 
+        if (bloc.getChambres() == null || bloc.getChambres().isEmpty())
+            throw new IllegalStateException("Le bloc " + bloc.getNomBloc() + " ne contient aucune chambre");
 
         Date now = new Date();
         Date debut = AnneeUniversitaireUtil.debut(now);
         Date fin = AnneeUniversitaireUtil.fin(now);
 
-        // Première chambre du bloc dont la capacité maximale n'est pas atteinte
+        // Première chambre du bloc dont la capacité maximale (SIMPLE=1, DOUBLE=2, TRIPLE=3) n'est pas atteinte
         Chambre chambre = bloc.getChambres().stream()
                 .filter(c -> chambreRepository.countOccupants(c.getIdChambre(), debut, fin)
                         < capacite(c.getTypeC()))
@@ -79,25 +82,28 @@ public class ReservationServiceImpl implements IReservationService {
                 .orElseThrow(() -> new IllegalStateException(
                         "Capacité maximale atteinte pour le bloc " + bloc.getNomBloc()));
 
-        // numChambre-nomBloc-anneeUniversitaire
+        // numReservation = numChambre-nomBloc-anneeUniversitaire
         String numReservation = chambre.getNumeroChambre() + "-" + bloc.getNomBloc()
                 + "-" + AnneeUniversitaireUtil.libelle(now);
 
-        Reservation r = reservationRepository.findById(numReservation).orElse(null);
-        if (r == null) {                       // 1er occupant de la chambre
-            r = new Reservation();
+        // Chambre DOUBLE/TRIPLE déjà entamée : on réutilise la même réservation
+        Reservation r = reservationRepository.findById(numReservation).orElseGet(Reservation::new);
+        if (r.getIdReservation() == null) {
             r.setIdReservation(numReservation);
             r.setAnneeUniversitaire(debut);
-            r.setEstValide(true);
-            r.getEtudiants().add(etudiant);
-            r = reservationRepository.save(r);
-            chambre.getReservations().add(r);  // affectation à la chambre
-            chambreRepository.save(chambre);
-        } else {                               // chambre DOUBLE/TRIPLE déjà entamée
-            r.setEstValide(true);
-            r.getEtudiants().add(etudiant);
-            r = reservationRepository.save(r);
         }
+        r.setEstValide(true);
+        r.setChambre(chambre);                 // affectation à la chambre (côté propriétaire)
+        r = reservationRepository.save(r);
+
+        // affectation à l'étudiant (Etudiant est le côté propriétaire du ManyToMany)
+        if (etudiant.getReservations().stream()
+                .noneMatch(x -> x.getIdReservation().equals(numReservation)))
+            etudiant.getReservations().add(r);
+        if (!r.getEtudiants().contains(etudiant))
+            r.getEtudiants().add(etudiant);
+        etudiantRepository.save(etudiant);
+
         return r;
     }
 
@@ -109,19 +115,23 @@ public class ReservationServiceImpl implements IReservationService {
         if (r == null)
             throw new EntityNotFoundException("Aucune réservation valide pour le CIN " + cinEtudiant);
 
-        // Désaffecter l'étudiant
-        r.getEtudiants().removeIf(e -> e.getCin() == cinEtudiant);
+        Etudiant etudiant = etudiantRepository.findByCin(cinEtudiant);
 
-        // Dernier occupant parti : la réservation devient invalide et la chambre est libérée
+        // Désaffecter l'étudiant (des deux côtés)
+        etudiant.getReservations().removeIf(x -> x.getIdReservation().equals(r.getIdReservation()));
+        r.getEtudiants().removeIf(e -> e.getCin().equals(cinEtudiant));
+        etudiantRepository.save(etudiant);
+
+        // Plus aucun occupant : réservation invalide + chambre désaffectée (la place est libérée)
         if (r.getEtudiants().isEmpty()) {
             r.setEstValide(false);
-            Chambre chambre = chambreRepository.findByReservationId(r.getIdReservation());
-            if (chambre != null) {
+            Chambre chambre = r.getChambre();
+            if (chambre != null && chambre.getReservations() != null)
                 chambre.getReservations().remove(r);
-                chambreRepository.save(chambre);
-            }
+            r.setChambre(null);
         }
-        // La capacité se recalcule via countOccupants : la place est libérée
+        // Sinon (chambre DOUBLE/TRIPLE partagée) : la réservation reste valide pour les autres occupants.
+        // Dans tous les cas la capacité se recalcule via countOccupants.
         return reservationRepository.save(r);
     }
 
@@ -135,6 +145,3 @@ public class ReservationServiceImpl implements IReservationService {
                 nomUniversite);
     }
 }
-
-
-

@@ -62,6 +62,8 @@ public class FoyerServiceImpl implements IFoyerService {
             foyer.getBlocs().forEach(bloc -> bloc.setFoyer(foyer));
         }
 
+        foyer.setUniversite(universite);
+
         Foyer savedFoyer = foyerRepository.save(foyer);
         universite.setFoyer(savedFoyer);
         universiteRepository.save(universite);
