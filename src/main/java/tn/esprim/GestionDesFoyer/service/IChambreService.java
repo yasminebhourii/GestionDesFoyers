@@ -14,4 +14,6 @@ public interface IChambreService {
     public List<Chambre> getChambresParNomUniversite(String nomUniversite);
 
     List<Chambre> getChambresNonReserveParNomUniversiteEtTypeChambre(String nomUniversite, TypeChambre type);
+
+    void listeChambresParBloc();
 }
