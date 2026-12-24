@@ -63,9 +63,9 @@ public class ChambreServiceImpl implements IChambreService {
     }
 
     // ---------- Service planifié : toutes les minutes ----------
-    @Scheduled(cron = "0 * * * * *")
-    @Transactional(readOnly = true)
     @Override
+    @Scheduled(cron = "0 * * * * *")
+    @Transactional(readOnly = true)   // garde la session ouverte pour lire les chambres (LAZY)
     public void listeChambresParBloc() {
         for (Bloc bloc : blocRepository.findAll()) {
             log.info("Bloc => {} ayant une capacité {}", bloc.getNomBloc(), bloc.getCapaciteBloc());
@@ -78,6 +78,46 @@ public class ChambreServiceImpl implements IChambreService {
                 }
             }
             log.info("********************");
+        }
+    }
+
+    // ---------- Service 02 : toutes les 5 minutes ----------
+    @Override
+    @Scheduled(cron = "0 */5 * * * *")
+    public void pourcentageChambreParTypeChambre() {
+        List<Chambre> chambres = chambreRepository.findAll();
+        int total = chambres.size();
+        log.info("Nombre total des chambre: {}", total);
+
+        for (TypeChambre type : TypeChambre.values()) {
+            long nb = chambres.stream().filter(c -> c.getTypeC() == type).count();
+            double pourcentage = total == 0 ? 0 : nb * 100.0 / total;
+            log.info("Le pourcentage des chambres pour le type {} est égale à {}", type, pourcentage);
+        }
+    }
+
+    // ---------- Service 03 : toutes les 5 minutes ----------
+    @Override
+    @Scheduled(cron = "0 */5 * * * *")
+    public void nbPlacesDisponibleParChambreAnneeEnCours() {
+        Date now = new Date();
+        Date debut = AnneeUniversitaireUtil.debut(now);
+        Date fin = AnneeUniversitaireUtil.fin(now);
+
+        for (Chambre c : chambreRepository.findAll()) {
+            int capacite = switch (c.getTypeC()) {
+                case SIMPLE -> 1;
+                case DOUBLE -> 2;
+                case TRIPLE -> 3;
+            };
+            long places = capacite - chambreRepository.countOccupants(c.getIdChambre(), debut, fin);
+
+            if (places <= 0) {
+                log.info("La chambre {} {} est complete", c.getTypeC(), c.getNumeroChambre());
+            } else {
+                log.info("Le nombre de place disponible pour la chambre {} {} est {}",
+                        c.getTypeC(), c.getNumeroChambre(), places);
+            }
         }
     }
 }
