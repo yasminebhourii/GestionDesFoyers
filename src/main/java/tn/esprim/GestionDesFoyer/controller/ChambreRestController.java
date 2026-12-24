@@ -51,4 +51,19 @@ public class ChambreRestController {
                                                  @RequestParam TypeChambre type) {
         return chambreService.getChambresNonReserveParNomUniversiteEtTypeChambre(nomUniversite, type);
     }
+
+    @GetMapping("/test-service-01")
+    public void testService01() {
+        chambreService.listeChambresParBloc();
+    }
+
+    @GetMapping("/test-service-02")
+    public void testService02() {
+        chambreService.pourcentageChambreParTypeChambre();
+    }
+
+    @GetMapping("/test-service-03")
+    public void testService03() {
+        chambreService.nbPlacesDisponibleParChambreAnneeEnCours();
+    }
 }
